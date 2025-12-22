@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+.idea/
+.vscode/
+
+# 환경 파일
+.env
+
+
