@@ -85,15 +85,19 @@ class HiworkClient:
         el = soup.select_one('input#security-nonce[name="security-nonce"]')
         return (el.get("value") or "").strip() if el else ""
 
-    def checkout(self, nonce: str) -> requests.Response:
+    def _send_attendance_request(
+        self, nonce: str, action: str, referer_type: str
+    ) -> requests.Response:
         """
-        Gửi request checkout giống curl bạn cung cấp.
+        Gửi request checkin/checkout chung.
 
-        curl gốc:
-        - URL: https://hiwork.biz/wp-admin/admin-ajax.php
-        - Phương thức: POST (multipart/form-data)
-        - Các field: current_location, start_time, end_time, checkin_lat, checkin_long,
-                     working_time_id, required, action, security-nonce, _wp_http_referer
+        Args:
+            nonce: Security nonce từ trang home
+            action: "user_checkin_gps" hoặc "user_checkout_gps"
+            referer_type: "checkin" hoặc "checkout"
+
+        Returns:
+            requests.Response: Response từ server
         """
         # Header chung đã được set trong __init__ (Accept, X-Requested-With, Cookie, ...)
         # Ở đây chỉ bổ sung Origin / Referer để giống curl nhất có thể.
@@ -102,26 +106,27 @@ class HiworkClient:
             "Referer": "https://hiwork.biz/user/share-location/",
         }
 
-        # Tọa độ gốc (điểm cố định)
-        base_lat = 10.780584561115997
-        base_long = 106.72240513265004
-
-        # Tạo tọa độ ngẫu nhiên trong bán kính 30m từ điểm gốc
+        # Tạo tọa độ ngẫu nhiên trong bán kính từ điểm gốc
         checkin_lat, checkin_long = self.generate_random_coordinates(
-            base_lat, base_long, radius_meters=30.0
+            settings.base_lat,
+            settings.base_long,
+            radius_meters=settings.location_radius_meters,
         )
 
+        # Tạo referer URL
+        referer = f"/user/share-location/?type={referer_type}&time_id={settings.working_time_id}&required={settings.required}&appt=N"
+
         data = {
-            "current_location": "Đường D3, Khu phố 39, Phường An Khánh, Thủ Đức, Thành phố Hồ Chí Minh, 71108, Việt Nam",
-            "start_time": "09:00",
-            "end_time": "18:00",
+            "current_location": settings.current_location,
+            "start_time": settings.start_time,
+            "end_time": settings.end_time,
             "checkin_lat": checkin_lat,
             "checkin_long": checkin_long,
-            "working_time_id": "74",
-            "required": "8",
-            "action": "user_checkout_gps",
+            "working_time_id": settings.working_time_id,
+            "required": settings.required,
+            "action": action,
             "security-nonce": nonce,
-            "_wp_http_referer": "/user/share-location/?type=checkout&time_id=74&required=8&appt=N",
+            "_wp_http_referer": referer,
         }
 
         r = self.session.post(
@@ -134,7 +139,84 @@ class HiworkClient:
         r.raise_for_status()
         return r
 
-    def run_once(self) -> Dict[str, Any]:
+    def checkout(self, nonce: str) -> requests.Response:
+        """
+        Gửi request checkout.
+
+        Args:
+            nonce: Security nonce từ trang home
+
+        Returns:
+            requests.Response: Response từ server
+        """
+        return self._send_attendance_request(
+            nonce, "user_checkout_gps", "checkout"
+        )
+
+    def checkin(self, nonce: str) -> requests.Response:
+        """
+        Gửi request checkin.
+
+        Args:
+            nonce: Security nonce từ trang home
+
+        Returns:
+            requests.Response: Response từ server
+        """
+        return self._send_attendance_request(nonce, "user_checkin_gps", "checkin")
+
+    def _parse_response(
+        self, resp: requests.Response, step: str
+    ) -> Dict[str, Any]:
+        """
+        Parse và validate response từ checkin/checkout.
+
+        Args:
+            resp: Response từ server
+            step: "checkin" hoặc "checkout"
+
+        Returns:
+            Dict với kết quả đã được parse và validate
+        """
+        try:
+            data = resp.json()
+            # Kiểm tra response có success: true không
+            is_success = isinstance(data, dict) and data.get("success") is True
+            if is_success:
+                company_id = data.get("company_id", "N/A")
+                return {
+                    "ok": True,
+                    "step": step,
+                    "status_code": resp.status_code,
+                    "response": data,
+                    "company_id": company_id,
+                }
+            else:
+                # Response không có success: true
+                return {
+                    "ok": False,
+                    "step": step,
+                    "status_code": resp.status_code,
+                    "response": data,
+                    "error": "Response không có success: true",
+                }
+        except ValueError:
+            # Response không phải JSON
+            return {
+                "ok": False,
+                "step": step,
+                "status_code": resp.status_code,
+                "response": resp.text,
+                "error": "Response không phải JSON",
+            }
+
+    def run_checkout(self) -> Dict[str, Any]:
+        """
+        Chạy checkout một lần (fetch nonce + checkout).
+
+        Returns:
+            Dict với kết quả checkout
+        """
         nonce = self.fetch_security_nonce()
         if not nonce:
             return {
@@ -153,24 +235,56 @@ class HiworkClient:
                 "status_code": getattr(e.response, "status_code", None),
                 "body": getattr(e.response, "text", None),
             }
-        except Exception as e:  # pragma: no cover - phòng lỗi bất ngờ
+        except Exception as e:
             return {
                 "ok": False,
                 "step": "checkout",
                 "error": str(e),
             }
 
-        # Hiwork thường trả JSON, nhưng để an toàn thì try/except
-        try:
-            data = resp.json()
-        except ValueError:
-            data = resp.text
+        return self._parse_response(resp, "checkout")
 
-        return {
-            "ok": True,
-            "step": "checkout",
-            "status_code": resp.status_code,
-            "response": data,
-        }
+    def run_checkin(self) -> Dict[str, Any]:
+        """
+        Chạy checkin một lần (fetch nonce + checkin).
+
+        Returns:
+            Dict với kết quả checkin
+        """
+        nonce = self.fetch_security_nonce()
+        if not nonce:
+            return {
+                "ok": False,
+                "step": "fetch_nonce",
+                "error": "Không tìm thấy security-nonce. Cookie hết hạn hoặc trang đổi cấu trúc.",
+            }
+
+        try:
+            resp = self.checkin(nonce)
+        except requests.HTTPError as e:
+            return {
+                "ok": False,
+                "step": "checkin",
+                "error": f"HTTPError: {e}",
+                "status_code": getattr(e.response, "status_code", None),
+                "body": getattr(e.response, "text", None),
+            }
+        except Exception as e:
+            return {
+                "ok": False,
+                "step": "checkin",
+                "error": str(e),
+            }
+
+        return self._parse_response(resp, "checkin")
+
+    def run_once(self) -> Dict[str, Any]:
+        """
+        Chạy checkout một lần (alias cho run_checkout để tương thích ngược).
+
+        Returns:
+            Dict với kết quả checkout
+        """
+        return self.run_checkout()
 
 

@@ -24,6 +24,21 @@ class Settings:
 
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
+    # Location settings
+    base_lat: float = float(os.getenv("BASE_LAT", "10.780584561115997"))
+    base_long: float = float(os.getenv("BASE_LONG", "106.72240513265004"))
+    location_radius_meters: float = float(os.getenv("LOCATION_RADIUS_METERS", "30.0"))
+    current_location: str = os.getenv(
+        "CURRENT_LOCATION",
+        "Đường D3, Khu phố 39, Phường An Khánh, Thủ Đức, Thành phố Hồ Chí Minh, 71108, Việt Nam",
+    )
+
+    # Working time settings
+    start_time: str = os.getenv("START_TIME", "09:00")
+    end_time: str = os.getenv("END_TIME", "18:00")
+    working_time_id: str = os.getenv("WORKING_TIME_ID", "74")
+    required: str = os.getenv("REQUIRED", "8")
+
 
 settings = Settings()
 
