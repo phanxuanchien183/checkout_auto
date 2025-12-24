@@ -4,7 +4,7 @@ import pytz
 import logging
 
 from .config import settings
-from .hiwork_client import HiworkClient
+from .hiwork import HiworkClient
 
 logger = logging.getLogger("checkout_auto")
 

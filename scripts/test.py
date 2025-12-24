@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import settings
-from src.hiwork_client import HiworkClient
+from src.hiwork import HiworkClient
 
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper(), logging.INFO),

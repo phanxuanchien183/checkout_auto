@@ -24,6 +24,10 @@ class Settings:
 
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
 
+    # Login credentials
+    hiwork_email: str = os.getenv("HIWORK_EMAIL", "phanxuanchien183@gmail.com")
+    hiwork_password: str = os.getenv("HIWORK_PASSWORD", "Chien@123")
+
     # Location settings
     base_lat: float = float(os.getenv("BASE_LAT", "10.780584561115997"))
     base_long: float = float(os.getenv("BASE_LONG", "106.72240513265004"))
