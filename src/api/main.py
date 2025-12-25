@@ -1,7 +1,8 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from src.hiwork import HiworkClient
+# from src.hiwork import HiworkClient
+from src.hiwork_client import HiworkClient
 
 
 app = FastAPI(title="Hiwork Checkout API", version="1.0.0")
