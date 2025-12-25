@@ -3,9 +3,17 @@ from pydantic import BaseModel
 
 # from src.hiwork import HiworkClient
 from src.hiwork_client import HiworkClient
+from src.scheduler import start_scheduler  # ✅ thêm dòng này
+
 
 
 app = FastAPI(title="Hiwork Checkout API", version="1.0.0")
+
+# ✅ Start scheduler khi app khởi động (KHÔNG chạy lúc import)
+@app.on_event("startup")
+def on_startup():
+    start_scheduler()
+
 
 
 class LoginRequest(BaseModel):

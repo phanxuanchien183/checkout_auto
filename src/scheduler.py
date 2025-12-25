@@ -1,12 +1,14 @@
-from apscheduler.schedulers.blocking import BlockingScheduler
-from apscheduler.triggers.cron import CronTrigger
-import pytz
 import logging
+import pytz
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
 
 from .config import settings
-from .hiwork import HiworkClient
+from .hiwork_client import HiworkClient  # hoặc .hiwork import HiworkClient nếu bạn đã export đúng
 
 logger = logging.getLogger("checkout_auto")
+
+_scheduler: BackgroundScheduler | None = None
 
 
 def job():
@@ -16,25 +18,37 @@ def job():
 
 
 def start_scheduler():
-    tz = pytz.timezone(settings.tz)
-    sched = BlockingScheduler(timezone=tz)
+    """
+    Start scheduler in background (non-blocking).
+    Safe to call multiple times; it will only start once.
+    """
+    global _scheduler
+    if _scheduler is not None and _scheduler.running:
+        return
 
-    trigger = CronTrigger(hour=settings.run_hour, minute=settings.run_minute, timezone=tz)
-    sched.add_job(
+    tz = pytz.timezone(settings.tz)
+    _scheduler = BackgroundScheduler(timezone=tz)
+
+    trigger = CronTrigger(
+        hour=settings.run_hour,
+        minute=settings.run_minute,
+        timezone=tz,
+    )
+
+    _scheduler.add_job(
         job,
-        trigger,
+        trigger=trigger,
         id="hiwork_checkout_job",
         replace_existing=True,
         max_instances=1,
         coalesce=True,
     )
 
+    _scheduler.start()
+
     logger.info(
-        "Scheduler started: daily at %02d:%02d (%s)",
+        "Scheduler started (background): daily at %02d:%02d (%s)",
         settings.run_hour,
         settings.run_minute,
         settings.tz,
     )
-    sched.start()
-
-
