@@ -33,13 +33,14 @@ Tại đây bạn có thể:
 
 ## 🔌 API Endpoints
 
-Tổng cộng có **5 API endpoints**:
+Tổng cộng có **6 API endpoints**:
 
 1. `POST /api/login` - Đăng nhập
 2. `POST /api/checkin` - Checkin
 3. `POST /api/checkout` - Checkout
 4. `POST /api/geocode` - Lấy địa chỉ từ tọa độ
 5. `GET /api/user-info` - Lấy thông tin user
+6. `GET /api/cookie` - Lấy cookie hiện tại
 
 ---
 
@@ -223,7 +224,43 @@ curl -X GET "http://127.0.0.1:8000/api/user-info"
 
 ---
 
-### 6. GET `/health`
+### 6. GET `/api/cookie`
+
+Lấy cookie hiện tại đang được sử dụng.
+
+**Request Body:**
+Không cần body (GET request)
+
+**Response:**
+```json
+{
+  "ok": true,
+  "cookie_from_env": "APP_LOGIN=true; IS_LOGIN_BY_SN=true; USER_ID=1421; ...",
+  "cookie_from_session_headers": "APP_LOGIN=true; IS_LOGIN_BY_SN=true; ...",
+  "session_cookies": {
+    "APP_LOGIN": "true",
+    "IS_LOGIN_BY_SN": "true",
+    "USER_ID": "1421",
+    "wordpress_logged_in_86e62622839aa200e6eba909bcdda830": "..."
+  },
+  "cookie_string": "APP_LOGIN=true; IS_LOGIN_BY_SN=true; USER_ID=1421; ..."
+}
+```
+
+**Giải thích:**
+- `cookie_from_env`: Cookie từ `.env` file (HIWORK_COOKIE)
+- `cookie_from_session_headers`: Cookie từ session headers
+- `session_cookies`: Tất cả cookies dạng dictionary
+- `cookie_string`: Cookie string đầy đủ để dùng (ưu tiên session, nếu không có thì dùng env)
+
+**Ví dụ curl:**
+```bash
+curl -X GET "http://127.0.0.1:8000/api/cookie"
+```
+
+---
+
+### 7. GET `/health`
 
 Health check endpoint.
 

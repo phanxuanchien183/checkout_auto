@@ -1,6 +1,7 @@
 """
 User info component cho Hiwork Client
 """
+import re
 import requests
 from typing import Dict, Any
 from bs4 import BeautifulSoup
@@ -86,31 +87,71 @@ def fetch_user_info(session: requests.Session) -> Dict[str, Any]:
 
         # 2. Lấy trạng thái checkin/checkout
         # Tìm div có class "slide-button__container home-action..."
+        # Logic: Dựa vào class "right" trong slide-container VÀ kiểm tra slider
+        # - Có class "right" → Đã checkin (có thể checkout)
+        # - Không có class "right" → Đã checkout (cần checkin)
         slide_container = soup.select_one('.slide-button__container.home-action')
         if slide_container:
+            # Lấy tất cả classes của container
+            container_classes = slide_container.get('class', [])
+            
             # Kiểm tra có class "right" không
-            has_right_class = 'right' in slide_container.get('class', [])
+            has_right_class = 'right' in container_classes
 
-            # Lấy text từ các span
+            # Kiểm tra slider element (id="slider" hoặc class="slide-button__control")
+            slider = slide_container.select_one('#slider, .slide-button__control')
+            slider_info = {}
+            if slider:
+                # Lấy style của slider
+                slider_style = slider.get('style', '')
+                slider_info["style"] = slider_style
+                
+                # Kiểm tra transform trong style
+                # Khi checkout: transform: translate3d(0px, 0px, 0px) - slider ở vị trí ban đầu
+                # Khi checkin: transform có thể khác (slider đã kéo sang phải)
+                if 'transform' in slider_style:
+                    # Extract transform value
+                    transform_match = re.search(r'transform:\s*translate3d\(([^)]+)\)', slider_style)
+                    if transform_match:
+                        transform_values = transform_match.group(1)
+                        slider_info["transform"] = transform_values
+                        # Parse translate3d values (x, y, z)
+                        coords = [x.strip().replace('px', '') for x in transform_values.split(',')]
+                        if len(coords) >= 1:
+                            slider_x = float(coords[0]) if coords[0] else 0
+                            slider_info["slider_x"] = slider_x
+                            # Nếu slider_x > 0 → có thể đã checkin (slider đã kéo)
+                            # Nếu slider_x == 0 → checkout (slider ở vị trí ban đầu)
+                
+                slider_info["classes"] = slider.get('class', [])
+
+            # Lấy text từ các span để hiển thị
             checkin_text_el = slide_container.select_one('.slide-button__text.slide-text')
             checkout_text_el = slide_container.select_one('.slide-button__completed-overlay.slide-text')
 
             checkin_text = checkin_text_el.get_text(strip=True) if checkin_text_el else ""
             checkout_text = checkout_text_el.get_text(strip=True) if checkout_text_el else ""
 
-            # Xác định trạng thái
-            if has_right_class or "checkout" in checkout_text.lower():
+            # Xác định trạng thái DỰA VÀO CLASS "right" (ưu tiên) và slider
+            # Nếu có class "right" → Đã checkin
+            # Nếu không có class "right" → Đã checkout
+            if has_right_class:
+                # Có class "right" → Đã checkin, có thể checkout
                 result["status"] = "checked_in"
                 result["status_text"] = "Đã checkin, có thể checkout"
                 result["next_action"] = "checkout"
             else:
+                # Không có class "right" → Đã checkout, cần checkin
                 result["status"] = "checked_out"
-                result["status_text"] = "Chưa checkin, cần checkin"
+                result["status_text"] = "Đã checkout, cần checkin"
                 result["next_action"] = "checkin"
 
-            # Thêm text gốc để debug
+            # Thêm thông tin debug
             result["checkin_button_text"] = checkin_text
             result["checkout_button_text"] = checkout_text
+            result["has_right_class"] = has_right_class
+            result["container_classes"] = container_classes
+            result["slider_info"] = slider_info  # Thêm thông tin slider để debug
 
         return result
 
