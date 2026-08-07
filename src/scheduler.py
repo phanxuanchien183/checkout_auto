@@ -22,6 +22,10 @@ def start_scheduler():
     Start scheduler in background (non-blocking).
     Safe to call multiple times; it will only start once.
     """
+    if not settings.enable_scheduler:
+        logger.info("Scheduler feature (daily run at %02d:%02d) is disabled (ENABLE_SCHEDULER=false).", settings.run_hour, settings.run_minute)
+        return
+
     global _scheduler
     if _scheduler is not None and _scheduler.running:
         return

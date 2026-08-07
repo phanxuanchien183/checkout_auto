@@ -10,6 +10,7 @@ class Settings:
     tz: str = os.getenv("TZ", "Asia/Ho_Chi_Minh")
     run_hour: int = int(os.getenv("RUN_HOUR", "18"))
     run_minute: int = int(os.getenv("RUN_MINUTE", "0"))
+    enable_scheduler: bool = os.getenv("ENABLE_SCHEDULER", "false").lower() in ("true", "1", "yes")
 
     hiwork_home_url: str = os.getenv("HIWORK_HOME_URL", "https://hiwork.biz/user/home/")
     hiwork_cookie: str = os.getenv("HIWORK_COOKIE", "")

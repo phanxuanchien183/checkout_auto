@@ -9,7 +9,11 @@ def main():
         level=getattr(logging, settings.log_level.upper(), logging.INFO),
         format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     )
-    start_scheduler()
+    logger = logging.getLogger("checkout_auto")
+    if settings.enable_scheduler:
+        start_scheduler()
+    else:
+        logger.info("Tính năng chạy script tự động lúc 18:00 hiện đang TẮT (ENABLE_SCHEDULER=false).")
 
 
 if __name__ == "__main__":
